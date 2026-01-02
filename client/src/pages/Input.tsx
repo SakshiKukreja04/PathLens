@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { submitEducationState } from "../api";
 import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,17 +34,37 @@ export default function InputFlow() {
     gapReason: "",
     targetPath: "",
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const updateFormData = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const nextStep = () => {
+  const nextStep = async () => {
     if (currentStep < 4) {
       setCurrentStep((prev) => prev + 1);
     } else {
-      // Navigate to dashboard with form data
-      navigate("/dashboard");
+      setLoading(true);
+      setError("");
+      try {
+        // Prepare payload for backend
+        const payload = {
+          last_qualification: formData.lastQualification,
+          board: formData.board,
+          stream: formData.subjects,
+          subjects: formData.subjects.split(',').map(s => s.trim()),
+          current_status: formData.educationStatus,
+          gap_years: formData.gapDuration === 'none' ? 0 : formData.gapDuration,
+          age: 0 // Optionally collect age if needed
+        };
+        await submitEducationState(payload);
+        navigate("/dashboard");
+      } catch (err) {
+        setError(err.message || 'Failed to submit education state');
+      } finally {
+        setLoading(false);
+      }
     }
   };
 
@@ -329,12 +350,13 @@ export default function InputFlow() {
               <Button
                 variant="hero"
                 onClick={nextStep}
-                disabled={!canProceed()}
+                disabled={!canProceed() || loading}
                 className="gap-2"
               >
-                {currentStep === 4 ? "Generate My Pathway Map" : "Continue"}
+                {loading ? 'Submitting...' : (currentStep === 4 ? "Generate My Pathway Map" : "Continue")}
                 <ArrowRight className="w-4 h-4" />
               </Button>
+              {error && <div className="mt-2 text-red-600">{error}</div>}
             </div>
           </div>
         </div>

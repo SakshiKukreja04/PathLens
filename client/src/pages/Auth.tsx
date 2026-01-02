@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Compass, Mail, Lock, User, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getAuth } from "firebase/auth"; // Import getAuth from modular Firebase SDK
+import firebase from "firebase/app"; // Import Firebase (if you need it elsewhere)
 
 export default function Auth() {
+
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<"login" | "signup">(
     searchParams.get("mode") === "signup" ? "signup" : "login"
@@ -14,6 +17,8 @@ export default function Auth() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
     const paramMode = searchParams.get("mode");
@@ -22,11 +27,35 @@ export default function Auth() {
     }
   }, [searchParams]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle authentication - to be connected with backend
-    console.log({ mode, email, password, name });
+    setError("");
+    try {
+      if (mode === "signup") {
+        await import("../auth").then(({ signup }) => signup(email, password, navigate));
+      } else {
+        await import("../auth").then(({ login }) => login(email, password, navigate));
+      }
+    } catch (err: any) {
+      setError(err.message);
+    }
   };
+
+  const handleGoogle = async () => {
+    setError("");
+    try {
+      await import("../auth").then(({ loginWithGoogle }) => loginWithGoogle(navigate));
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const auth = getAuth();
+  if (auth.currentUser) {
+    auth.currentUser.getIdToken().then((token: any) => {
+      console.log(token);
+    });
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-accent via-background to-secondary/30 flex items-center justify-center p-4">
@@ -130,6 +159,7 @@ export default function Auth() {
             <Button type="submit" variant="hero" className="w-full" size="lg">
               {mode === "login" ? "Sign In" : "Create Account"}
             </Button>
+            {error && <div className="mt-2 text-red-600">{error}</div>}
           </form>
 
           {/* Divider */}
@@ -145,7 +175,7 @@ export default function Auth() {
           </div>
 
           {/* Social login */}
-          <Button variant="outline" className="w-full h-12 rounded-xl" type="button">
+          <Button variant="outline" className="w-full h-12 rounded-xl" type="button" onClick={handleGoogle}>
             <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
               <path
                 fill="currentColor"
